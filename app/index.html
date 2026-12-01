@@ -210,6 +210,17 @@ function tot(rows){
   return t;
 }
 function group(rows,key){ var m={}, o=[]; rows.forEach(function(x){ var k=typeof key==='function'?key(x):x[key]; if(!(k in m)){ m[k]=[]; o.push(k); } m[k].push(x); }); return o.map(function(k){ return [k,m[k]]; }); }
+// ---------- Publisher Champ: royalty e copie vere (Ads + organiche), solo account KDP
+function champ(){ var c=(D&&D.champ)||{}; return c.KDP||null; }
+function champRighe(){ var c=champ(); return (c&&c.giorni)||[]; }
+function champFino(){ var c=champ(); if(!c) return null; var f=null; (c.sync||[]).forEach(function(x){ if(/kdp/i.test(x.piattaforma||'') && x.completo_fino_a) f=String(x.completo_fino_a).slice(0,10); }); return f||c.al||null; }
+// copre il periodo? (Publisher Champ ha dati dal suo 'dal' fino al giorno completo)
+function champCopre(P){ var c=champ(); return !!(c && champRighe().length && P.from>=c.dal); }
+function totChamp(P,libro){
+  var t={royalty:0,copie:0,ads:0};
+  champRighe().forEach(function(x){ if(x.data>=P.from && x.data<=P.to && (!libro || base(x.libro)===libro)){ t.royalty+=num(x.royalty); t.copie+=num(x.copie); t.ads+=num(x.ordini_ads); } });
+  t.organiche=Math.max(0,t.copie-t.ads); return t;
+}
 
 // ---------- pezzi di interfaccia
 function periodoUI(P){
@@ -245,12 +256,19 @@ function big(txt,color){ var p=el('p','v num',txt); p.style.color=color; return 
 function vOggi(m){
   var P=periodo(), rows=righe().filter(inP(P)), t=tot(rows), n=nDays(P.from,P.to);
   m.appendChild(periodoUI(P));
-  var pos=t.profitto>=0;
+  var CH=champCopre(P) ? totChamp(P) : null, fino=champFino();
+  var prof=CH ? CH.royalty-t.spesa : t.profitto, pos=prof>=0;
   var heroStyle=pos?'background:var(--grbg);border:1px solid var(--grln)':'background:var(--rdbg);border:1px solid var(--rdln)';
   var extra=[];
-  var ns=Object.keys(t.senzaRoy); if(ns.length) extra.push(el('p','small','Senza royalty nel bot: '+ns.join(', ')));
-  m.appendChild(kpi('hero',heroStyle, lab(n===1?'Profitto del giorno':'Profitto del periodo', pos?'var(--grl)':'#FCA5A5'),
-    big(money(t.profitto), pos?'var(--gr)':'var(--rd)'), el('p','small','royalty da Ads − spesa'), extra));
+  if(CH){
+    extra.push(el('p','small','Royalty di tutte le vendite '+money(CH.royalty)+' − spesa Ads '+money(t.spesa)+' · solo da Ads sarebbe '+money(t.profitto)));
+    if(fino && P.to>fino) extra.push(el('p','small','Publisher Champ ha i dati completi fino al '+dataBreve(fino)+': i giorni dopo possono crescere.'));
+  } else {
+    var ns=Object.keys(t.senzaRoy); if(ns.length) extra.push(el('p','small','Senza royalty nel bot: '+ns.join(', ')));
+    if(champ()) extra.push(el('p','small','Publisher Champ ha dati solo dal '+dataBreve(champ().dal)+': qui conto solo le vendite da Ads.'));
+  }
+  m.appendChild(kpi('hero',heroStyle, lab((n===1?'Profitto del giorno':'Profitto del periodo')+(CH?' (vero)':''), pos?'var(--grl)':'#FCA5A5'),
+    big(money(prof), pos?'var(--gr)':'var(--rd)'), el('p','small', CH?'Ads + organiche − spesa':'royalty da Ads − spesa'), extra));
 
   var g=el('div','g2');
   var media=t.spesa/n, quota=Math.min(1, media/SOGLIA_SPESA);
@@ -266,14 +284,26 @@ function vOggi(m){
   g3.appendChild(kpi('card k3','', el('p','small','Vendite da Ads'), big(money(t.vendite),'var(--fg)')));
   g3.appendChild(kpi('card k3','', el('p','small','Ordini'), big(int(t.ordini),'var(--fg)'), el('p','small', t.click? int(t.click)+' click' : '')));
   m.appendChild(g3);
+  if(CH){
+    var g4=el('div','g2');
+    g4.appendChild(kpi('card k3','', el('p','small','Copie vendute (tutte)'), big(int(CH.copie),'var(--fg)'), el('p','small', CH.royalty? money(CH.royalty) : '')));
+    g4.appendChild(kpi('card k3','background:var(--grbg);border-color:var(--grln)', el('p','small','Organiche (stima)'), big(int(CH.organiche),'var(--gr)'),
+      el('p','small', CH.copie? Math.round(CH.organiche/CH.copie*100)+'% delle copie' : '')));
+    m.appendChild(g4);
+    var quota=CH.royalty? t.spesa/CH.royalty : null;
+    m.appendChild(kpi('card','', el('p','small','Spesa Ads sulle royalty totali · obiettivo 10–15%'),
+      big(quota==null?'—':pct(quota), quota==null?'var(--fg)':quota>0.15?'var(--rd)':quota<0.10?'var(--gr)':'var(--cy)'), null,
+      [el('p','small','Organiche = copie vendute meno ordini attribuiti alle Ads (Amazon li attribuisce fino a 7 giorni dopo il click): è una stima.')]));
+  }
 
   // profitto giorno per giorno
   var days=group(righe(),'data').sort(function(a,b){ return a[0]<b[0]?-1:1; });
   var vis=days.filter(function(d){ return d[0]>=addDays(P.to, -(Math.max(n,14)-1)) && d[0]<=P.to; }).slice(-30);
   if(vis.length>1){
-    var s=el('div','sec'); s.appendChild(el('h2',null,'Profitto giorno per giorno'));
+    var s=el('div','sec'); s.appendChild(el('h2',null,'Profitto giorno per giorno'+(champ()&&champRighe().length?' (Ads + organiche)':'')));
     var c=el('div','card'), ch=el('div','chart'); ch.setAttribute('role','img');
-    var vals=vis.map(function(d){ return tot(d[1]).profitto; }), mx=Math.max.apply(null,vals.map(Math.abs))||1;
+    var cDal=champ()&&champRighe().length ? champ().dal : null;
+    var vals=vis.map(function(d){ var tt=tot(d[1]); return (cDal && d[0]>=cDal) ? totChamp({from:d[0],to:d[0]}).royalty-tt.spesa : tt.profitto; }), mx=Math.max.apply(null,vals.map(Math.abs))||1;
     var hasNeg=vals.some(function(v){return v<0;});
     ch.setAttribute('aria-label','Profitto per giorno, ultimi '+vis.length+' giorni');
     vis.forEach(function(d,i){
@@ -346,11 +376,25 @@ function vCamp(m){
     h.appendChild(el('span','small',tet)); c.appendChild(h);
     var st=el('div','stats');
     function s(lbl,val,col){ var d=el('div'); d.appendChild(el('span',null,lbl)); var b=el('b','num',val); if(col) b.style.color=col; d.appendChild(b); st.appendChild(d); }
+    var CH=champCopre(P) ? totChamp(P,l[0]) : null, pv=CH ? CH.royalty-t.spesa : t.profitto;
     s('Spesa',money(t.spesa),'var(--or)');
     s('ACOS',pct(t.acos), t.acos==null?'var(--fg)':(pg!=null&&t.acos>pg?'var(--rd)':'var(--cy)'));
-    s('Profitto', t.royalty||t.spesa ? money(t.profitto) : '$ —', t.profitto>=0?'var(--gr)':'var(--rd)');
-    s('Ordini',int(t.ordini));
+    s(CH?'Profitto vero':'Profitto', CH||t.royalty||t.spesa ? money(pv) : '$ —', pv>=0?'var(--gr)':'var(--rd)');
+    s('Ordini Ads',int(t.ordini));
     c.appendChild(st);
+    if(CH){
+      var st2=el('div','stats');
+      var q=CH.royalty? t.spesa/CH.royalty : null;
+      [['Royalty tutte',money(CH.royalty),'var(--fg)'],['Copie',int(CH.copie),'var(--fg)'],['Organiche',int(CH.organiche),'var(--gr)'],
+       ['Spesa/royalty', q==null?(t.spesa?'nessuna':'—'):pct(q), q==null?(t.spesa?'var(--rd)':'var(--fg)'):q>0.15?'var(--rd)':q<0.10?'var(--gr)':'var(--cy)']].forEach(function(x){ s.call(null,x[0],x[1],x[2]); });
+      // s() scrive in st: sposto le ultime 4 celle nella seconda riga
+      for(var k=0;k<4;k++) st2.insertBefore(st.lastChild, st2.firstChild);
+      c.appendChild(st2);
+      // organiche per settimana (ultime 4 settimane chiuse + quella in corso)
+      var W={}; champRighe().forEach(function(x){ if(base(x.libro)!==l[0]) return; var d=parse(x.data), w=isoUTC(new Date(d.getTime()-((d.getUTCDay()+6)%7)*DAY)); W[w]=W[w]||{c:0,a:0}; W[w].c+=num(x.copie); W[w].a+=num(x.ordini_ads); });
+      var ks=Object.keys(W).sort().slice(-5);
+      if(ks.length>1) c.appendChild(el('p','small','Organiche per settimana: '+ks.map(function(w){ return dataBreve(w)+' '+Math.max(0,W[w].c-W[w].a); }).join(' · ')));
+    }
     var info=el('div'); info.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center';
     if(pg!=null) info.appendChild(el('span','pill p-mut','pareggio '+pct(pg)));
     if(p&&p.modalita){ info.appendChild(el('span','pill '+(p.modalita==='severa'?'p-bad':p.modalita==='spinta'?'p-good':'p-mut'),'modalità '+p.modalita)); }
@@ -368,7 +412,7 @@ function vCamp(m){
     });
     m.appendChild(c);
   });
-  m.appendChild(el('p','foot','Profitto = ordini da Ads × royalty del libro − spesa. Non conta le vendite organiche portate dalle Ads.'));
+  m.appendChild(el('p','foot', champCopre(P) ? 'Profitto vero = royalty di tutte le vendite del libro (Publisher Champ, Ads + organiche) − spesa Ads. Organiche = copie meno ordini attribuiti alle Ads: è una stima.' : 'Profitto = ordini da Ads × royalty del libro − spesa. Non conta le vendite organiche portate dalle Ads.'));
 }
 
 // ---------- schermata REGOLE

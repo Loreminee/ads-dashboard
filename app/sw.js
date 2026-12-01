@@ -1,5 +1,5 @@
 // Ads KDP: tiene l'app disponibile anche offline. I dati si scaricano sempre freschi.
-var CACHE = 'adskdp-v2';
+var CACHE = 'adskdp-v3';
 var SHELL = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
