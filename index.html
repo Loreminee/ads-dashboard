@@ -265,7 +265,7 @@ body{padding:12px}
   <div class="ads-card">
     <h2 class="ads-sec">Dove intervenire per migliorare</h2>
     <ul class="ads-tips" data-draw="consigli" data-source="righe"></ul>
-    <p class="ads-note">Soglie usate: CTR sotto 0,30%, CPC sopra 0,60 $, ACOS sopra il pareggio del libro, impression sotto 2.000 al giorno per campagna. Il rango organico non si legge dalle API di Amazon Ads: lo si segue con il report vendite del KDP.</p>
+    <p class="ads-note">Soglie usate: CTR sotto 0,30%, CPC sopra 0,56 €, ACOS sopra il pareggio del libro, impression sotto 2.000 al giorno per campagna. Il rango organico non si legge dalle API di Amazon Ads: lo si segue con il report vendite del KDP.</p>
   </div>
   </div><!-- fine panoramica -->
 
@@ -322,11 +322,11 @@ window.dash={
 </script>
 <script>
 (function(){
-  var SOGLIA_IMP = 2000, SOGLIA_CTR = 0.003, SOGLIA_CPC = 0.60, SOGLIA_ACOS = 0.40;
+  var SOGLIA_IMP = 2000, SOGLIA_CTR = 0.003, SOGLIA_CPC = 0.60 / ((window.__D && window.__D.cambio) || 1), SOGLIA_ACOS = 0.40;
   var parse = d3.utcParse('%Y-%m-%d'), iso = d3.utcFormat('%Y-%m-%d');
   var fmtLong = d3.utcFormat('%d/%m/%Y'), fmtDay = d3.utcFormat('%d/%m');
   var fmtMese = d3.utcFormat('%B %Y');
-  var eur = d3.format('$,.2f'), pct = d3.format('.1%'), pct2 = d3.format('.2%'), int = d3.format(',d');
+  var eur = function(x){ return d3.format(',.2f')(x) + ' €'; }, pct = d3.format('.1%'), pct2 = d3.format('.2%'), int = d3.format(',d');
   var DAY = 86400000;
   var state = {from:null, to:null, anchor:null, view:null};
 
@@ -493,7 +493,7 @@ window.dash={
     var y = d3.scaleLinear().domain([0, maxY]).nice().range([H - m.b, m.t]);
     var svg = d3.create('svg').attr('viewBox','0 0 ' + W + ' ' + H).attr('width','100%').attr('role','img').attr('aria-label','Spesa e vendite da pubblicità per giorno');
     svg.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1',m.l).attr('x2',W - m.r).attr('y1',y).attr('y2',y).style('stroke','#1b2a45');
-    svg.append('g').selectAll('text').data(y.ticks(4)).join('text').attr('x',m.l - 6).attr('y',function(t){ return y(t) + 4; }).attr('text-anchor','end').style('fill','#7f93b5').style('font-size','11px').text(function(t){ return '$' + t; });
+    svg.append('g').selectAll('text').data(y.ticks(4)).join('text').attr('x',m.l - 6).attr('y',function(t){ return y(t) + 4; }).attr('text-anchor','end').style('fill','#7f93b5').style('font-size','11px').text(function(t){ return t + ' €'; });
     var step = Math.ceil(by.length / Math.max(2, Math.floor((W - m.l) / 52)));
     svg.append('g').selectAll('text').data(by.filter(function(r,i){ return i % step === 0; })).join('text').attr('x',function(r){ return x(r.data) + x.bandwidth()/2; }).attr('y',H - 6).attr('text-anchor','middle').style('fill','#7f93b5').style('font-size','11px').text(function(r){ return fmtDay(parse(r.data)); });
     var bw = x.bandwidth()/2;
@@ -726,9 +726,9 @@ window.dash={
   // ======================= strumenti =======================
   var parse = d3.utcParse('%Y-%m-%d'), iso = d3.utcFormat('%Y-%m-%d');
   var fmtLong = d3.utcFormat('%d/%m/%Y'), fmtMese = d3.utcFormat('%B %Y');
-  var eur = d3.format('$,.2f'), eur0 = d3.format('$,.0f'), pct = d3.format('.1%'), pct2 = d3.format('.2%'), int = d3.format(',d');
+  var eur = function(x){ return d3.format(',.2f')(x) + ' €'; }, eur0 = function(x){ return d3.format(',.0f')(x) + ' €'; }, pct = d3.format('.1%'), pct2 = d3.format('.2%'), int = d3.format(',d');
   var DAY = 86400000;
-  var SOGLIA_SPESA = 40;
+  var SOGLIA_SPESA = 40 / ((window.__D && window.__D.cambio) || 1);
   function num(x){ return Number(x) || 0; }
   function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function oggiRoma(){ return new Intl.DateTimeFormat('en-CA', {timeZone:'Europe/Rome'}).format(new Date()); }
@@ -759,7 +759,7 @@ window.dash={
     {k:'ribasso', t:'Ribassi offerta',  s:'▼', c:'#ffb800'},
     {k:'spento',  t:'Target spenti',    s:'✕', c:'#ff4d6d'},
     {k:'nuovi',   t:'Target aggiunti',  s:'+', c:'#22e4ff'},
-    {k:'prezzo',  t:'Prezzi e royalty', s:'$', c:'#ff3d9a'},
+    {k:'prezzo',  t:'Prezzi e royalty', s:'€', c:'#ff3d9a'},
     {k:'budget',  t:'Budget',           s:'⚠', c:'#ff8a3d'},
     {k:'nota',    t:'Note',             s:'✎', c:'#c9a7ff'},
     {k:'altro',   t:'Altro',            s:'•', c:'#7f93b5'}
@@ -836,7 +836,7 @@ window.dash={
     if (champGiorni.length) sum.push(['Royalty totali (Publisher Champ)', eur(d3.sum(champGiorni, function(x){ return x.royalty; }))]);
     sum.push(['▲ Rialzi · ▼ Ribassi', int(conta.get('rialzo') || 0) + ' · ' + int(conta.get('ribasso') || 0)]);
     sum.push(['✕ Spenti · + Aggiunti', int(conta.get('spento') || 0) + ' · ' + int(conta.get('nuovi') || 0)]);
-    sum.push(['$ Cambi prezzo/royalty', int(conta.get('prezzo') || 0)]);
+    sum.push(['€ Cambi prezzo/royalty', int(conta.get('prezzo') || 0)]);
     sum.push(['⚠ Budget finiti', int(budgetFiniti(Rm).length)]);
     document.getElementById('cvsum').replaceChildren.apply(document.getElementById('cvsum'), sum.map(function(s){ var d = el('div'); d.appendChild(el('span', null, s[0])); d.appendChild(el('b', null, s[1])); return d; }));
 
@@ -876,7 +876,7 @@ window.dash={
     var leg = document.getElementById('cvleg'), li = [];
     var testoAcos = cv.libro && pareggio(cv.libro) ? 'ACOS sotto il 75% del pareggio di ' + cv.libro + ' (' + pct(pareggio(cv.libro)) + ')' : 'ACOS sotto il 30%';
     [['#38f9a6', testoAcos], ['#ffb800', cv.libro && pareggio(cv.libro) ? 'ACOS vicino al pareggio' : 'ACOS 30–40%'], ['#ff4d6d', cv.libro && pareggio(cv.libro) ? 'ACOS sopra il pareggio (in perdita)' : 'ACOS sopra il 40%']].forEach(function(x){ var s = el('span', null, x[1]); s.style.setProperty('--c', x[0]); li.push(s); });
-    if (!cv.libro){ var s2 = el('span', null, 'sfondo rosso: spesa totale sopra 40 $'); s2.style.setProperty('--c', 'rgba(255,77,109,.5)'); li.push(s2); }
+    if (!cv.libro){ var s2 = el('span', null, 'sfondo rosso: spesa totale sopra ' + eur0(SOGLIA_SPESA)); s2.style.setProperty('--c', 'rgba(255,77,109,.5)'); li.push(s2); }
     leg.replaceChildren.apply(leg, li);
 
     dettaglio(cv.sel, perG.get(cv.sel) || [], evG.get(cv.sel) || []);
