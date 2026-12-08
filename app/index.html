@@ -145,11 +145,12 @@ nav button[aria-selected="true"]{color:var(--ac);font-weight:600}
 <script>
 (function(){
 'use strict';
-var KEY='adsapp_pw', DATA_URL='../data.enc.json', SOGLIA_SPESA=40, DAY=86400000;
+var KEY='adsapp_pw', DATA_URL='../data.enc.json', SOGLIA_USD=40, SOGLIA_SPESA=40, DAY=86400000;
 var REPO='Loreminee/ads-dashboard', IMP_FILE='impostazioni.enc.json', TOK='adsapp_tok';
 var VAPID='BIANQBveuHd9JuPFlsu52DV6xSYoU9br4WJk7NRgjghxHOCXB4cePdUx1NkznMqhrihcZ-p7Gq_CTGZ1Q3D3hWs';
 var IMP={regole_off:[],notifiche_off:[],push:[]}, IMP_SHA=null, IMP_OK=false, PW=null;
-var NOTIF=[['vendita','Nuove vendite'],['budget','Budget finiti e alzati'],['spesa','Spesa sopra $40'],['modifiche','Modifiche del bot'],['riepilogo','Riepiloghi 9:00 e 20:00'],['errori','Errori e ritardi'],['altro','Altri messaggi']];
+var NOTIF=[['vendita','Nuove vendite'],['budget','Budget finiti e alzati'],['spesa','Spesa sopra 40 $ (circa 37 €)'],['modifiche','Modifiche del bot'],['riepilogo','Riepiloghi 9:00 e 20:00'],['errori','Errori e ritardi'],['altro','Altri messaggi']];
+function soglia(){ return Math.round(SOGLIA_USD/((D&&D.cambio)||1)*100)/100; }
 var D=null, ST={v:'oggi', q:'oggi', from:null, to:null, cats:{}};
 try{ var sv=localStorage.getItem('adsapp_v'); if(sv) ST.v=sv; }catch(_){}
 
@@ -157,8 +158,8 @@ try{ var sv=localStorage.getItem('adsapp_v'); if(sv) ST.v=sv; }catch(_){}
 function $(id){ return document.getElementById(id); }
 function el(tag, cls, txt){ var e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
 function num(x){ return Number(x)||0; }
-function money(v){ if(v==null||isNaN(v)) return '$ —'; var s=Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2}); return (v<0?'−$':'$')+s; }
-function money0(v){ if(v==null||isNaN(v)) return '$ —'; return (v<0?'−$':'$')+Math.round(Math.abs(v)).toLocaleString('it-IT'); }
+function money(v){ if(v==null||isNaN(v)) return '— €'; var s=Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2}); return (v<0?'−':'')+s+' €'; }
+function money0(v){ if(v==null||isNaN(v)) return '— €'; return (v<0?'−':'')+Math.round(Math.abs(v)).toLocaleString('it-IT')+' €'; }
 function pct(v){ return v==null||isNaN(v) ? '— %' : (v*100).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'; }
 function int(v){ return Math.round(num(v)).toLocaleString('it-IT'); }
 function isoUTC(d){ return d.toISOString().slice(0,10); }
@@ -271,10 +272,10 @@ function vOggi(m){
     big(money(prof), pos?'var(--gr)':'var(--rd)'), el('p','small', CH?'Ads + organiche − spesa':'royalty da Ads − spesa'), extra));
 
   var g=el('div','g2');
-  var media=t.spesa/n, quota=Math.min(1, media/SOGLIA_SPESA);
-  var b=el('div','bar'); b.style.background='#2A1406'; var bi=el('i'); bi.style.width=(quota*100).toFixed(1)+'%'; bi.style.background=media>SOGLIA_SPESA?'var(--rd)':'var(--or)'; b.appendChild(bi);
+  var SG=soglia(), media=t.spesa/n, quota=Math.min(1, media/SG);
+  var b=el('div','bar'); b.style.background='#2A1406'; var bi=el('i'); bi.style.width=(quota*100).toFixed(1)+'%'; bi.style.background=media>SG?'var(--rd)':'var(--or)'; b.appendChild(bi);
   g.appendChild(kpi('card k2','background:var(--orbg);border-color:var(--orln)', lab('Spesa','var(--orl)'), big(money(t.spesa),'var(--or)'), null,
-    [b, el('p','small', n===1 ? 'avviso sopra $'+SOGLIA_SPESA : money(media)+' al giorno · avviso $'+SOGLIA_SPESA)]));
+    [b, el('p','small', n===1 ? 'avviso sopra '+money0(SG) : money(media)+' al giorno · avviso '+money0(SG))]));
   var acosCol = t.acos==null ? 'var(--cy)' : (t.pareggio!=null && t.acos>t.pareggio ? 'var(--rd)' : 'var(--cy)');
   g.appendChild(kpi('card k2','background:var(--cybg);border-color:var(--cyln)', lab('ACOS','var(--cyl)'), big(pct(t.acos),acosCol), null,
     [el('p','small', t.pareggio!=null ? 'pareggio '+pct(t.pareggio)+(t.acos!=null?(t.acos<=t.pareggio?' · in utile':' · in perdita'):'') : 'pareggio non calcolabile')]));
@@ -350,7 +351,7 @@ function vOggi(m){
 
   var sp=el('div','sec'); sp.appendChild(el('h2',null,'Orari del bot (ora italiana)'));
   var LS=el('div','list');
-  [['8:30','Controllo target: spegne e nega, abbassa offerte'],['9:00','Riepilogo su Telegram'],['19:30','Controllo target'],['20:00','Riepilogo su Telegram'],['ogni 30 min','Budget e spesa sopra $40']].forEach(function(x){
+  [['8:30','Controllo target: spegne e nega, abbassa offerte'],['9:00','Riepilogo su Telegram'],['19:30','Controllo target'],['20:00','Riepilogo su Telegram'],['ogni 30 min','Budget e spesa sopra 40 $ (circa 37 €)']].forEach(function(x){
     var r=el('div','row'); r.appendChild(el('div','t',x[1])); r.appendChild(el('div','r num',x[0])); LS.appendChild(r); });
   sp.appendChild(LS); m.appendChild(sp);
 }
@@ -379,7 +380,7 @@ function vCamp(m){
     var CH=champCopre(P) ? totChamp(P,l[0]) : null, pv=CH ? CH.royalty-t.spesa : t.profitto;
     s('Spesa',money(t.spesa),'var(--or)');
     s('ACOS',pct(t.acos), t.acos==null?'var(--fg)':(pg!=null&&t.acos>pg?'var(--rd)':'var(--cy)'));
-    s(CH?'Profitto vero':'Profitto', CH||t.royalty||t.spesa ? money(pv) : '$ —', pv>=0?'var(--gr)':'var(--rd)');
+    s(CH?'Profitto vero':'Profitto', CH||t.royalty||t.spesa ? money(pv) : '— €', pv>=0?'var(--gr)':'var(--rd)');
     s('Ordini Ads',int(t.ordini));
     c.appendChild(st);
     if(CH){
